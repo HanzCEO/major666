@@ -1,7 +1,7 @@
 # major666
 
 A deception honeypot that impersonates a GPU inference company, hands out working
-looking credentials, and turns every stolen key into an advertisement for the
+looking credentials. It then turns every stolen key into an advertisement for the
 company the attacker thought they were robbing.
 
 It is a single static Go binary with no dependencies. It can be dropped into an
@@ -23,7 +23,8 @@ database password in the dotenv matches the database host in the YAML config.
 The hook is the inference API. A stolen key really works. The request shapes match
 the ones an attacker already has client code for, the token counts come from a
 genuine GPT-2 tokenizer, the usage numbers accumulate, and the response headers
-show GPU seconds and a running dollar cost. Their smoke test passes.
+show GPU seconds plus a running dollar cost. Their smoke test passes.
+
 
 The turn is the model itself.
 
@@ -177,7 +178,8 @@ the attacker is time.
 It serves fabricated data to somebody who is already committing a crime against
 it. That is the whole of the mechanism. Whether running it is lawful where you
 are is a question for your own counsel. The answer depends on jurisdiction, on
-where you advertise the trap, and on what you do with the evidence afterwards.
+where you advertise the trap. It also depends on what you do with the evidence
+afterwards.
 
 Do not point this at people. Point it at the open internet and let the people who
 attack it attack it.

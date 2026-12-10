@@ -19,7 +19,7 @@ func fixture() []evidence.Record {
 			SessionID:     "sess-1",
 			Method:        "GET",
 			Path:          "/.env",
-			MatchedRule:   "leak:dotenv",
+			MatchedRule:   "leak/dotenv",
 			Status:        200,
 			ResponseBytes: 1200,
 			ExposedIDs:    []string{"ABCD1234", "EF567890"},
@@ -30,7 +30,7 @@ func fixture() []evidence.Record {
 			SessionID:     "sess-1",
 			Method:        "GET",
 			Path:          "/.ssh/id_rsa",
-			MatchedRule:   "leak:ssh_private_key",
+			MatchedRule:   "leak/ssh_private_key",
 			Status:        200,
 			ResponseBytes: 1700,
 			ExposedIDs:    []string{"SSH11111"},
@@ -121,7 +121,7 @@ func TestRulesAreCounted(t *testing.T) {
 	for _, entry := range summary.Rules {
 		seen[entry.Rule] = entry.Count
 	}
-	if seen["leak:dotenv"] != 1 || seen["tautology"] != 1 || seen["leak:ssh_private_key"] != 1 {
+	if seen["leak/dotenv"] != 1 || seen["tautology"] != 1 || seen["leak/ssh_private_key"] != 1 {
 		t.Fatalf("rules = %v", seen)
 	}
 }
@@ -235,5 +235,26 @@ func TestEmptyReport(t *testing.T) {
 	}
 	if _, err := summary.JSON(); err != nil {
 		t.Fatalf("JSON on an empty report failed: %v", err)
+	}
+}
+
+// TestTextHasNoBannedPunctuation guards the house style at the output boundary.
+// The report is read by a human, so it must not contain a colon, a semicolon or
+// a dash used as a connector, and that includes any that would arrive from a
+// detection rule name in the data.
+func TestTextHasNoBannedPunctuation(t *testing.T) {
+	records := fixture()
+	// Exercise every rule naming style the honeypot actually produces.
+	records[0].MatchedRule = "leak/dotenv"
+	records[1].MatchedRule = "leak/ssh_private_key"
+	records[2].MatchedRule = "tautology"
+	records[3].MatchedRule = "union_select"
+
+	text := report.Build(records).Text()
+
+	for _, banned := range []string{":", ";", "\u2014", "\u2013", "\u2192", "\u00b7"} {
+		if strings.Contains(text, banned) {
+			t.Fatalf("the report contains %q\n%s", banned, text)
+		}
 	}
 }

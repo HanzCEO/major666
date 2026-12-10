@@ -147,13 +147,21 @@ func Generate(opts options.Options) (*Set, error) {
 		return nil, fmt.Errorf("secrets: decode seed: %w", err)
 	}
 
-	// Two independent streams. The ids stream feeds every string credential, so
-	// its byte positions never depend on whether the RSA key was regenerated.
+	// Three independent streams, one per purpose.
+	//
+	// The separation is load bearing rather than tidiness. If the instance id
+	// drew from the same stream as the credential ids, then generating it on the
+	// first boot and reusing it on every later boot would shift every subsequent
+	// read by eight bytes, and the whole credential set would change across a
+	// restart. A stolen key would stop working, which is the opposite of what the
+	// honeypot wants. Giving each purpose its own stream makes every byte position
+	// independent of load state.
+	instanceStream := newStream(seed, "instance")
 	idStream := newStream(seed, "ids")
 	keyStream := newStream(seed, "rsa")
 
 	if st.InstanceID == "" {
-		st.InstanceID = strings.ToUpper(hex.EncodeToString(idStream.nextBytes(8)))
+		st.InstanceID = strings.ToUpper(hex.EncodeToString(instanceStream.nextBytes(8)))
 	}
 
 	ids := make(map[Kind]string, len(table))

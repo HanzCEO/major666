@@ -461,3 +461,23 @@ func BenchmarkDecode(b *testing.B) {
 		_ = tok.Decode(ids)
 	}
 }
+
+// TestSampleWithoutASourceIsDeterministic locks in that this package never
+// reaches for a package level generator. A nil source draws the median of the
+// distribution, so the same call always returns the same id.
+func TestSampleWithoutASourceIsDeterministic(t *testing.T) {
+	table, err := tokenizer.NewWeightedTable([]int{10, 20, 30}, []float64{1, 1, 1})
+	if err != nil {
+		t.Fatalf("NewWeightedTable returned an error: %v", err)
+	}
+
+	first := table.Sample(nil)
+	for i := 0; i < 100; i++ {
+		if got := table.Sample(nil); got != first {
+			t.Fatalf("Sample(nil) returned %d then %d, it is not deterministic", first, got)
+		}
+	}
+	if first != 20 {
+		t.Fatalf("Sample(nil) = %d, want the median id 20", first)
+	}
+}

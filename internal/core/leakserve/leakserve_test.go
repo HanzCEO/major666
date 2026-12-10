@@ -48,7 +48,7 @@ func TestServesTheDotEnvAndStampsExposure(t *testing.T) {
 	if len(req.ExposedCredentials) == 0 {
 		t.Fatal("the handler did not stamp the exposed credential ids")
 	}
-	if !strings.HasPrefix(req.MatchedRule, "leak:") {
+	if !strings.HasPrefix(req.MatchedRule, "leak/") {
 		t.Fatalf("matched rule = %q", req.MatchedRule)
 	}
 }

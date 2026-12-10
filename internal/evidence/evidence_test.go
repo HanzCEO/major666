@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -58,11 +59,11 @@ func lines(t *testing.T, buf *bytes.Buffer) []evidence.Record {
 func TestEveryRequestProducesOneCompleteRecord(t *testing.T) {
 	var buf bytes.Buffer
 	at := time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC)
-	recorder := evidence.New([]*bytes.Buffer{&buf}, 1024, fixedClock(at))
+	recorder := evidence.New([]io.Writer{&buf}, 1024, fixedClock(at))
 
 	lookup := fakeLookup{values: map[string]string{"ksk_live_ABCD1234_secret": "ABCD1234"}}
 	handler := recorder.Middleware(lookup)(contract.HandlerFunc(func(ctx context.Context, req *contract.Request, sink contract.Sink) error {
-		req.MatchedRule = "leak:dotenv"
+		req.MatchedRule = "leak/dotenv"
 		req.ExposedCredentials = []string{"ABCD1234", "EF567890"}
 		sink.SetHeader("Content-Type", "text/plain")
 		sink.WriteHeader(200)
@@ -124,7 +125,7 @@ func TestEveryRequestProducesOneCompleteRecord(t *testing.T) {
 	if record.BodyTruncated {
 		t.Fatal("a short body was marked truncated")
 	}
-	if record.MatchedRule != "leak:dotenv" {
+	if record.MatchedRule != "leak/dotenv" {
 		t.Fatalf("matched rule = %q", record.MatchedRule)
 	}
 	if record.Status != 200 {
@@ -146,7 +147,7 @@ func TestEveryRequestProducesOneCompleteRecord(t *testing.T) {
 
 func TestBodyIsTruncated(t *testing.T) {
 	var buf bytes.Buffer
-	recorder := evidence.New([]*bytes.Buffer{&buf}, 16, fixedClock(time.Now()))
+	recorder := evidence.New([]io.Writer{&buf}, 16, fixedClock(time.Now()))
 	handler := recorder.Middleware(nil)(contract.HandlerFunc(func(ctx context.Context, req *contract.Request, sink contract.Sink) error {
 		return nil
 	}))
@@ -172,7 +173,7 @@ func TestBodyIsTruncated(t *testing.T) {
 
 func TestPanicStillProducesARecord(t *testing.T) {
 	var buf bytes.Buffer
-	recorder := evidence.New([]*bytes.Buffer{&buf}, 256, fixedClock(time.Now()))
+	recorder := evidence.New([]io.Writer{&buf}, 256, fixedClock(time.Now()))
 
 	// Recover sits inside the evidence middleware in the real chain, so a panic
 	// arrives here as an error. Simulate that.
@@ -193,7 +194,7 @@ func TestPanicStillProducesARecord(t *testing.T) {
 
 func TestConcurrentWritesProduceWellFormedLines(t *testing.T) {
 	var buf bytes.Buffer
-	recorder := evidence.New([]*bytes.Buffer{&buf}, 256, fixedClock(time.Now()))
+	recorder := evidence.New([]io.Writer{&buf}, 256, fixedClock(time.Now()))
 	handler := recorder.Middleware(nil)(contract.HandlerFunc(func(ctx context.Context, req *contract.Request, sink contract.Sink) error {
 		return contract.Text(200, strings.Repeat("x", 200)).WriteTo(sink)
 	}))
@@ -224,7 +225,7 @@ func TestConcurrentWritesProduceWellFormedLines(t *testing.T) {
 
 func TestSessionGrouping(t *testing.T) {
 	var buf bytes.Buffer
-	recorder := evidence.New([]*bytes.Buffer{&buf}, 256, fixedClock(time.Now()))
+	recorder := evidence.New([]io.Writer{&buf}, 256, fixedClock(time.Now()))
 	handler := recorder.Middleware(nil)(contract.HandlerFunc(func(ctx context.Context, req *contract.Request, sink contract.Sink) error {
 		return nil
 	}))
@@ -254,7 +255,7 @@ func TestSessionGrouping(t *testing.T) {
 
 func TestScanFindsCredentialsInTheBody(t *testing.T) {
 	var buf bytes.Buffer
-	recorder := evidence.New([]*bytes.Buffer{&buf}, 4096, fixedClock(time.Now()))
+	recorder := evidence.New([]io.Writer{&buf}, 4096, fixedClock(time.Now()))
 	lookup := fakeLookup{values: map[string]string{"sk_live_ABCD1234xyz": "ABCD1234"}}
 
 	handler := recorder.Middleware(lookup)(contract.HandlerFunc(func(ctx context.Context, req *contract.Request, sink contract.Sink) error {
@@ -279,7 +280,7 @@ func TestScanFindsCredentialsInTheBody(t *testing.T) {
 
 func TestRecorderWritesToEveryWriter(t *testing.T) {
 	var first, second bytes.Buffer
-	recorder := evidence.New([]*bytes.Buffer{&first, &second}, 256, fixedClock(time.Now()))
+	recorder := evidence.New([]io.Writer{&first, &second}, 256, fixedClock(time.Now()))
 	if err := recorder.Write(evidence.Record{RequestID: "x"}); err != nil {
 		t.Fatalf("Write returned an error: %v", err)
 	}
@@ -306,7 +307,7 @@ func TestNilRecorderIsSafe(t *testing.T) {
 
 func TestBodyIsRedacted(t *testing.T) {
 	var buf bytes.Buffer
-	recorder := evidence.New([]*bytes.Buffer{&buf}, 4096, fixedClock(time.Now()))
+	recorder := evidence.New([]io.Writer{&buf}, 4096, fixedClock(time.Now()))
 	handler := recorder.Middleware(nil)(contract.HandlerFunc(func(ctx context.Context, req *contract.Request, sink contract.Sink) error {
 		return nil
 	}))

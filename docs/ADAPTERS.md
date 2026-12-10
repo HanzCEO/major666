@@ -1,7 +1,7 @@
 # Mounting major666 on your own framework
 
 The honeypot core knows nothing about HTTP. It takes a request value, writes
-through a tiny sink interface, and returns an error. That means the shipped
+through a tiny sink interface, then returns an error. That means the shipped
 standard library adapter is a convenience, not a requirement.
 
 If you already run gin, echo, chi or fiber, you can mount the whole honeypot

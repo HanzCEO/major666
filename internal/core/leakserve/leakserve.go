@@ -39,7 +39,7 @@ func (h *Handler) Serve(ctx context.Context, req *contract.Request, sink contrac
 	// Stamp the exposure before writing, so the evidence layer sees it even if
 	// the client disconnects halfway through the body.
 	req.ExposedCredentials = payload.CredentialIDs
-	req.MatchedRule = "leak:" + payload.Label
+	req.MatchedRule = "leak/" + payload.Label
 
 	response := contract.Raw(200, payload.ContentType, bytes.NewReader(payload.Body), int64(len(payload.Body)))
 	return response.WriteTo(sink)

@@ -43,8 +43,8 @@ The log is JSONL. One line per request. The fields that matter most are these.
 | `dwell_ms` | how long they waited, which separates a scanner from a person |
 
 A scanner produces thousands of lines with a low dwell time and no session reuse.
-A person produces fewer lines, reuses one session, reads the leaked files, and
-then comes back with the key. Filter on `presented_credential_ids` being non empty
+A person produces fewer lines, reuses one session and reads the leaked files.
+Then they come back with the key. Filter on `presented_credential_ids` being non empty
 and you get the second group.
 
 To pull just the moments a stolen key came back.
@@ -109,13 +109,13 @@ jq -c 'select(.remote_ip == "203.0.113.9")' \
    requests into a story. It names the leak path, the address, the first use, and
    the delay between theft and use.
 
-4. A short written timeline in plain language. State what was served, that it was
-   fabricated, and that no real system was accessed. This matters, because the
-   log otherwise looks like a real breach.
+4. A short written timeline in plain language. State what was served. State that
+   it was fabricated. State that no real system was accessed. This matters,
+   because the log otherwise looks like a real breach.
 
 5. A statement of what the honeypot is. Say plainly that it is a deception system
-   operated by you, that it serves invented data, that it makes no outbound
-   connections, and that it performs no counterattack.
+   operated by you. Say that it serves invented data. Say that it makes no
+   outbound connections and performs no counterattack.
 
 Include the instance id from `summary.json` so a later package can be tied to the
 same deployment.
@@ -126,7 +126,7 @@ Do not contact the attacker. Do not reply to them. Do not attempt to access
 anything they control.
 
 Do not let the honeypot reach the internet outbound. The image has no such
-requirement, and a network policy that blocks egress is a cheap guarantee that
+requirement. A network policy that blocks egress is a cheap guarantee that
 nothing unexpected happens.
 
 Do not run this on a host that holds real data. It is meant to be a separate
@@ -137,7 +137,7 @@ compromise of the container becomes a foothold rather than a dead end.
 
 The image is small and idle cheap. One instance handles a large amount of scanner
 traffic, because most of it is answered from memory in microseconds. The expensive
-paths are the tarpit and the drift sampler, and both are bounded by the request
+paths are the tarpit and the drift sampler. Both are bounded by the request
 itself.
 
 If the evidence volume fills, the recorder drops records rather than failing

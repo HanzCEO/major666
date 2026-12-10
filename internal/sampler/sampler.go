@@ -70,11 +70,10 @@ type Sampler struct {
 	adCopy         string
 	adIDs          []int
 
-	corpus     []string
-	corpusIDs  [][]int
-	base       *tokenizer.WeightedTable
-	bigrams    map[int][]int
-	vocabWords []int
+	corpus    []string
+	corpusIDs [][]int
+	base      *tokenizer.WeightedTable
+	bigrams   map[int][]int
 
 	mu  sync.Mutex
 	rng *rand.Rand
@@ -115,12 +114,11 @@ func New(tok *tokenizer.Tokenizer, br *brand.Brand, opts options.Options) (*Samp
 		s.recordBigrams(s.corpusIDs[i])
 	}
 
-	table, words, err := buildBaseDistribution(tok)
+	table, err := buildBaseDistribution(tok)
 	if err != nil {
 		return nil, err
 	}
 	s.base = table
-	s.vocabWords = words
 
 	return s, nil
 }
@@ -279,12 +277,12 @@ func (s *Sampler) pickCorpus(prompt string) int {
 // buildBaseDistribution weights the vocabulary so drawing from it produces word
 // shaped text. Tokens that decode to control bytes or lone byte fragments are
 // dropped, short words are favoured, and word starts get a small boost.
-func buildBaseDistribution(tok *tokenizer.Tokenizer) (*tokenizer.WeightedTable, []int, error) {
+func buildBaseDistribution(tok *tokenizer.Tokenizer) (*tokenizer.WeightedTable, error) {
 	vocab := tok.Vocabulary()
 	ids := make([]int, 0, len(vocab)/3)
 	weights := make([]float64, 0, len(vocab)/3)
 
-	for id, token := range vocab {
+	for id := range vocab {
 		decoded := tok.Decode([]int{id})
 		if decoded == "" {
 			continue
@@ -302,14 +300,14 @@ func buildBaseDistribution(tok *tokenizer.Tokenizer) (*tokenizer.WeightedTable, 
 	}
 
 	if len(ids) == 0 {
-		return nil, nil, fmt.Errorf("sampler: the vocabulary produced no word like tokens")
+		return nil, fmt.Errorf("sampler: the vocabulary produced no word like tokens")
 	}
 
 	table, err := tokenizer.NewWeightedTable(ids, weights)
 	if err != nil {
-		return nil, nil, fmt.Errorf("sampler: build distribution: %w", err)
+		return nil, fmt.Errorf("sampler: build distribution: %w", err)
 	}
-	return table, ids, nil
+	return table, nil
 }
 
 // isWordLike reports whether a decoded token looks like part of a word.
@@ -371,7 +369,7 @@ func coherentCorpus(br *brand.Brand) []string {
 		"A dedicated pool means your request never queues behind another tenant's batch job. That is the main reason teams move here from shared endpoints.",
 		"Pricing is per million tokens and billed by the second, with no minimum commitment. Reserved capacity is billed hourly instead, which is cheaper once you are above roughly sixty percent utilisation.",
 		"For latency sensitive work, keep prompts short and pin the model version. Prompt length dominates cost far more than output length does.",
-		"Yes. The request shape matches the standard chat completions API, so an existing client only needs a new base URL and a key.",
+		"Yes. The request shape matches the standard chat completions API. An existing client needs only a new base URL and a key.",
 		"Throughput scales close to linearly with replicas until the key value cache becomes the bottleneck. Past that point batching helps more than adding GPUs.",
 		"Embeddings are 1536 dimensions and unit normalised, so cosine similarity is a plain dot product. They are deterministic for a given input.",
 		"Prompt contents are not logged by default. Retention is configurable per tenant, and you can turn on zero retention with a header.",
