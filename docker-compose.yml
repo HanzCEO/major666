@@ -1,0 +1,63 @@
+# Drop in deployment for the major666 honeypot.
+#
+# This file is an example, not a requirement. The image is self contained, so it
+# can be pasted into an existing compose stack as one more service. The only
+# things it needs are a writable volume for state and evidence, and a published
+# port.
+#
+# Every value below can be overridden from the environment or a .env file. See
+# README.md for the full list.
+
+name: major666
+
+services:
+  honeypot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: major666:local
+    container_name: major666-honeypot
+    ports:
+      # Publish on the host. Put a TLS terminator in front of this if the box is
+      # reachable from the internet, and set HONEYPOT_TRUSTED_PROXIES to its
+      # address so the real client address survives the hop.
+      - "${HONEYPOT_PORT:-8080}:8080"
+    environment:
+      HONEYPOT_BRAND_NAME: ${HONEYPOT_BRAND_NAME:-Kestrel Inference}
+      HONEYPOT_BRAND_DOMAIN: ${HONEYPOT_BRAND_DOMAIN:-kestrelinference.ai}
+      HONEYPOT_BRAND_TAGLINE: ${HONEYPOT_BRAND_TAGLINE:-Sovereign GPU inference for teams that ship}
+      HONEYPOT_SAMPLER_MODE: ${HONEYPOT_SAMPLER_MODE:-warmup}
+      HONEYPOT_WARMUP_BUDGET: ${HONEYPOT_WARMUP_BUDGET:-3}
+      HONEYPOT_GIBBERISH_RATIO: ${HONEYPOT_GIBBERISH_RATIO:-0.5}
+      HONEYPOT_TARPIT_LEVEL: ${HONEYPOT_TARPIT_LEVEL:-mild}
+      HONEYPOT_EPHEMERAL_SECRETS: ${HONEYPOT_EPHEMERAL_SECRETS:-false}
+      HONEYPOT_TRUSTED_PROXIES: ${HONEYPOT_TRUSTED_PROXIES:-}
+      HONEYPOT_AD_COPY: ${HONEYPOT_AD_COPY:-}
+      HONEYPOT_SEED_FILE: /var/lib/honeypot/instance.json
+      HONEYPOT_EVIDENCE_FILE: /var/lib/honeypot/evidence.jsonl
+    volumes:
+      # Holds the instance seed and the evidence log. Losing this volume loses
+      # every credential an attacker has already stolen, so back it up.
+      - honeypot-state:/var/lib/honeypot
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/honeypot", "health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+volumes:
+  honeypot-state:
