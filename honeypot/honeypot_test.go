@@ -47,7 +47,7 @@ func TestPublicSurfaceBuildsAndServes(t *testing.T) {
 		t.Fatal("the brand has no name")
 	}
 
-	server := httptest.NewServer(honeypot.Handler(trap))
+	server := httptest.NewServer(honeypot.HTTPHandler(trap))
 	defer server.Close()
 
 	response, err := http.Get(server.URL + "/.env")
@@ -77,7 +77,7 @@ func TestStolenKeyWorksThroughThePublicAPI(t *testing.T) {
 		o.WarmupBudget = 3
 	})
 
-	server := httptest.NewServer(honeypot.Handler(trap))
+	server := httptest.NewServer(honeypot.HTTPHandler(trap))
 	defer server.Close()
 
 	// Step one. Read the leak and lift the inference key out of it.

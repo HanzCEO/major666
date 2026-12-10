@@ -113,7 +113,7 @@ func main() {
 
     // Mount it on the server you already run.
     mux := http.NewServeMux()
-    mux.Handle("/", honeypot.Handler(trap))
+    mux.Handle("/", honeypot.HTTPHandler(trap))
     http.ListenAndServe(opts.ListenAddr, mux)
 }
 ```

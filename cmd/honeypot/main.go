@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -104,14 +105,20 @@ func runServe(args []string) error {
 		opts.SeedSource = source
 	}
 
+	// The evidence sink must never be the reason the honeypot refuses to start.
+	// A container that crash loops collects nothing at all, which is a worse
+	// outcome than collecting to standard output only. The file is therefore
+	// best effort, and a failure to open it is reported and survived.
 	var closers []io.Closer
 	if opts.EvidenceFile != "" {
-		file, err := os.OpenFile(opts.EvidenceFile, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		file, err := openEvidence(opts.EvidenceFile)
 		if err != nil {
-			return fmt.Errorf("open evidence file: %w", err)
+			fmt.Fprintf(os.Stderr, "honeypot: evidence file unavailable, continuing with standard output only: %v\n", err)
+			opts.EvidenceWriter = os.Stdout
+		} else {
+			closers = append(closers, file)
+			opts.EvidenceWriter = io.MultiWriter(os.Stdout, file)
 		}
-		closers = append(closers, file)
-		opts.EvidenceWriter = io.MultiWriter(os.Stdout, file)
 	} else {
 		opts.EvidenceWriter = os.Stdout
 	}
@@ -191,6 +198,22 @@ func runReport(args []string) error {
 	}
 	fmt.Print(summary.Text())
 	return nil
+}
+
+// openEvidence opens the evidence file for appending, creating the directory if
+// the volume was mounted without one. It exists so a permissions problem becomes
+// a warning rather than a crash loop.
+func openEvidence(path string) (*os.File, error) {
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			return nil, fmt.Errorf("create evidence directory %s: %w", dir, err)
+		}
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", path, err)
+	}
+	return file, nil
 }
 
 // readRecords parses a JSONL evidence file.

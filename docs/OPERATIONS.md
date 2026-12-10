@@ -85,6 +85,32 @@ therefore does not disturb a campaign in progress.
 
 Back that file up. Losing it loses every credential you have handed out.
 
+## The state volume
+
+The image creates `/var/lib/honeypot` owned by the nonroot user, which is what
+lets a fresh named volume inherit that ownership. If you switch to a host bind
+mount instead, the ownership comes from the host, and the container may not be
+able to write there.
+
+The honeypot survives that. It prints a warning and keeps writing evidence to
+standard output. A permissions mistake therefore costs you the file and not the
+service. You will see this on startup.
+
+```
+honeypot: evidence file unavailable, continuing with standard output only: open
+/var/lib/honeypot/evidence.jsonl: permission denied
+```
+
+Fix it by giving the directory to the container user, or by pointing the two paths
+at somewhere writable.
+
+```sh
+sudo chown -R 65532:65532 /srv/honeypot-state
+```
+
+The same applies to the seed file. Losing the seed rotates every credential on the
+next boot, which burns the current bait.
+
 ## Handoff package
 
 When you decide to report, build a package rather than a screenshot. A useful

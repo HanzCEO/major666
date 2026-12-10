@@ -21,6 +21,14 @@ ENV GOOS=linux
 
 RUN go build -trimpath -ldflags="-s -w" -o /out/honeypot ./cmd/honeypot
 
+# The state directory is created here so it can be copied into the runtime image
+# with the right ownership. This matters for a named volume. Docker initialises a
+# fresh volume from the image content at that path, ownership included, so a
+# directory owned by nonroot here means the volume is writable by nonroot at
+# runtime. Without it the nonroot user cannot create the evidence file and the
+# container crash loops on the first boot.
+RUN mkdir -p /out/state
+
 FROM gcr.io/distroless/static-debian12:nonroot
 
 LABEL org.opencontainers.image.title="major666 honeypot" \
@@ -29,7 +37,9 @@ LABEL org.opencontainers.image.title="major666 honeypot" \
 
 COPY --from=build /out/honeypot /usr/local/bin/honeypot
 
-# The state volume holds the instance seed and the evidence log.
+# The state volume holds the instance seed and the evidence log. It is created
+# with nonroot ownership so the volume inherits it.
+COPY --from=build --chown=nonroot:nonroot /out/state /var/lib/honeypot
 VOLUME ["/var/lib/honeypot"]
 
 ENV HONEYPOT_LISTEN_ADDR=:8080 \

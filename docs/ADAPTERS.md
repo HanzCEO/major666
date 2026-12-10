@@ -62,7 +62,7 @@ func main() {
     }
 
     mux := http.NewServeMux()
-    mux.Handle("/", honeypot.Handler(trap))
+    mux.Handle("/", honeypot.HTTPHandler(trap))
     http.ListenAndServe(opts.ListenAddr, mux)
 }
 ```
@@ -166,7 +166,7 @@ already enough. No wrapper needed.
 
 ```go
 router := chi.NewRouter()
-router.Handle("/*", honeypot.Handler(trap))
+router.Handle("/*", honeypot.HTTPHandler(trap))
 ```
 
 ## Using the library without a server

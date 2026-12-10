@@ -25,7 +25,7 @@
 //
 //	    // Mount it on your own mux, your own TLS, your own listener.
 //	    mux := http.NewServeMux()
-//	    mux.Handle("/", honeypot.Handler(trap))
+//	    mux.Handle("/", honeypot.HTTPHandler(trap))
 //	    http.ListenAndServe(":8080", mux)
 //	}
 //
@@ -129,16 +129,20 @@ func DefaultOptions() Options { return options.DefaultOptions() }
 // concurrent use and owns no listener, so the caller decides how it is served.
 func New(opts Options) (*Runtime, error) { return assemble.New(opts) }
 
-// Handler wraps a Runtime as a standard library http.Handler.
+// HTTPHandler wraps a Runtime as a standard library http.Handler.
 //
 // This is the fast path for anybody already on net/http. It is a convenience
 // rather than a requirement, because the core knows nothing about net/http.
-func Handler(rt *Runtime) http.Handler {
+//
+// The name is deliberate. Handler is the transport neutral interface above, and
+// a function of the same name would shadow it, so the net/http binding says what
+// it returns.
+func HTTPHandler(rt *Runtime) http.Handler {
 	return nethttp.New(rt).WithMaxBody(int64(rt.Options.MaxBodyBytes))
 }
 
-// HandlerWithBodyLimit is Handler with an explicit request body cap.
-func HandlerWithBodyLimit(rt *Runtime, limit int64) http.Handler {
+// HTTPHandlerWithBodyLimit is HTTPHandler with an explicit request body cap.
+func HTTPHandlerWithBodyLimit(rt *Runtime, limit int64) http.Handler {
 	return nethttp.New(rt).WithMaxBody(limit)
 }
 
