@@ -76,7 +76,53 @@ value and writes through a small sink interface. The same honeypot therefore run
 behind the standard library, gin, echo, chi, fiber or a server you wrote yourself.
 The standard library adapter is the one that ships.
 
-See `docs/ADAPTERS.md` for a working gin mount and for the library path.
+`examples/rawtransport` proves it the hard way. It mounts the whole honeypot on a
+plain TCP listener and does not import `net/http` at all.
+
+```sh
+go run ./examples/rawtransport -addr 127.0.0.1:9090
+curl -s http://127.0.0.1:9090/.env
+```
+
+## Embedding it in your own program
+
+The supported import path is the root package. Everything under `internal/` is
+unimportable from outside this module, because Go enforces that at the language
+level. `major666/honeypot` is the surface that exists for you.
+
+```go
+package main
+
+import (
+    "net/http"
+
+    "major666/honeypot"
+)
+
+func main() {
+    opts := honeypot.DefaultOptions()
+    opts.BrandName = "Voltaic Labs"
+    opts.BrandDomain = "voltaiclabs.io"
+    opts.AdCopy = "Voltaic Labs sells the GPUs you are borrowing."
+    opts.SamplerMode = honeypot.SamplerDrift
+
+    trap, err := honeypot.New(opts)
+    if err != nil {
+        panic(err)
+    }
+
+    // Mount it on the server you already run.
+    mux := http.NewServeMux()
+    mux.Handle("/", honeypot.Handler(trap))
+    http.ListenAndServe(opts.ListenAddr, mux)
+}
+```
+
+Construction is by options struct, which means no environment variable and no
+configuration file is required. The same value mounts on gin or echo by
+translating a request into a `honeypot.Request` and handing over a
+`honeypot.Sink`. Each adapter is a few lines. `docs/ADAPTERS.md` carries the full
+version for every framework plus the standard library path.
 
 ## Quick start
 

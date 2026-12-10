@@ -22,6 +22,7 @@ func fixture() []evidence.Record {
 			MatchedRule:   "leak/dotenv",
 			Status:        200,
 			ResponseBytes: 1200,
+			DwellMS:       1200,
 			ExposedIDs:    []string{"ABCD1234", "EF567890"},
 		},
 		{
@@ -33,6 +34,7 @@ func fixture() []evidence.Record {
 			MatchedRule:   "leak/ssh_private_key",
 			Status:        200,
 			ResponseBytes: 1700,
+			DwellMS:       3400,
 			ExposedIDs:    []string{"SSH11111"},
 		},
 		{
@@ -44,6 +46,7 @@ func fixture() []evidence.Record {
 			MatchedRule:   "tautology",
 			Status:        200,
 			ResponseBytes: 4000,
+			DwellMS:       600,
 		},
 		{
 			Timestamp:     base.Add(45 * time.Minute),
@@ -256,5 +259,76 @@ func TestTextHasNoBannedPunctuation(t *testing.T) {
 		if strings.Contains(text, banned) {
 			t.Fatalf("the report contains %q\n%s", banned, text)
 		}
+	}
+}
+
+// TestDwellTimeIsReported covers the output the contract names explicitly. Dwell
+// time is the field that separates a scanner from a person, so a report without
+// it cannot tell an operator which addresses are worth reading.
+func TestDwellTimeIsReported(t *testing.T) {
+	summary := report.Build(fixture())
+
+	// The fixture has three records with a dwell time and three without.
+	if summary.DwellTotalMS != 1200+3400+600 {
+		t.Fatalf("DwellTotalMS = %d, want 5200", summary.DwellTotalMS)
+	}
+	if summary.DwellAvgMS != 5200/3 {
+		t.Fatalf("DwellAvgMS = %d, want %d", summary.DwellAvgMS, 5200/3)
+	}
+	if summary.DwellMaxMS != 3400 {
+		t.Fatalf("DwellMaxMS = %d, want 3400", summary.DwellMaxMS)
+	}
+	if summary.SlowestPath != "/.ssh/id_rsa" {
+		t.Fatalf("SlowestPath = %q, want /.ssh/id_rsa", summary.SlowestPath)
+	}
+
+	text := summary.Text()
+	for _, want := range []string{
+		"dwell time",
+		"total            5200ms",
+		"average          1733ms",
+		"maximum          3400ms",
+		"slowest path     /.ssh/id_rsa",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("the report is missing %q\n%s", want, text)
+		}
+	}
+
+	// It must also survive the JSON path, because the handoff package uses it.
+	encoded, err := summary.JSON()
+	if err != nil {
+		t.Fatalf("JSON returned an error: %v", err)
+	}
+	var decoded report.Summary
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("the JSON does not round trip: %v", err)
+	}
+	if decoded.DwellMaxMS != 3400 {
+		t.Fatalf("DwellMaxMS did not survive JSON, got %d", decoded.DwellMaxMS)
+	}
+	if decoded.SlowestPath != "/.ssh/id_rsa" {
+		t.Fatalf("SlowestPath did not survive JSON, got %q", decoded.SlowestPath)
+	}
+}
+
+// TestDwellTimeWithNoSamples keeps the average honest when nothing measured a
+// dwell time at all.
+func TestDwellTimeWithNoSamples(t *testing.T) {
+	records := fixture()
+	for i := range records {
+		records[i].DwellMS = 0
+	}
+	summary := report.Build(records)
+
+	if summary.DwellTotalMS != 0 || summary.DwellAvgMS != 0 || summary.DwellMaxMS != 0 {
+		t.Fatalf("dwell figures are not zero: total %d average %d maximum %d",
+			summary.DwellTotalMS, summary.DwellAvgMS, summary.DwellMaxMS)
+	}
+	if summary.SlowestPath != "" {
+		t.Fatalf("SlowestPath = %q, want empty", summary.SlowestPath)
+	}
+	if text := summary.Text(); !strings.Contains(text, "dwell time") {
+		t.Fatalf("the dwell section vanished\n%s", text)
 	}
 }

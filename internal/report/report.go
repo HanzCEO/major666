@@ -66,6 +66,10 @@ type Summary struct {
 	LastSeen        time.Time        `json:"last_seen"`
 	TotalBytes      int64            `json:"total_bytes"`
 	Failed          int              `json:"failed_requests"`
+	DwellTotalMS    int64            `json:"dwell_total_ms"`
+	DwellAvgMS      int64            `json:"dwell_avg_ms"`
+	DwellMaxMS      int64            `json:"dwell_max_ms"`
+	SlowestPath     string           `json:"slowest_path"`
 	TopAddresses    []AddressCount   `json:"top_addresses"`
 	TopPaths        []PathCount      `json:"top_paths"`
 	Rules           []RuleCount      `json:"rules"`
@@ -81,6 +85,8 @@ func Build(records []evidence.Record) Summary {
 		return summary
 	}
 
+	var dwellSamples int
+	var dwellSlowest int64
 	addresses := map[string]*AddressCount{}
 	sessions := map[string]bool{}
 	paths := map[string]*PathCount{}
@@ -93,6 +99,18 @@ func Build(records []evidence.Record) Summary {
 		summary.TotalBytes += int64(record.ResponseBytes)
 		if record.Status >= 400 {
 			summary.Failed++
+		}
+
+		if record.DwellMS > 0 {
+			dwellSamples++
+			summary.DwellTotalMS += record.DwellMS
+			if record.DwellMS > summary.DwellMaxMS {
+				summary.DwellMaxMS = record.DwellMS
+			}
+			if record.DwellMS > dwellSlowest {
+				dwellSlowest = record.DwellMS
+				summary.SlowestPath = record.Path
+			}
 		}
 
 		if !record.Timestamp.IsZero() {
@@ -172,6 +190,9 @@ func Build(records []evidence.Record) Summary {
 
 	summary.UniqueAddresses = len(addresses)
 	summary.UniqueSessions = len(sessions)
+	if dwellSamples > 0 {
+		summary.DwellAvgMS = summary.DwellTotalMS / int64(dwellSamples)
+	}
 
 	for _, entry := range addresses {
 		summary.TopAddresses = append(summary.TopAddresses, *entry)
@@ -275,6 +296,18 @@ func (s Summary) Text() string {
 	fmt.Fprintf(&b, "  bytes served     %d\n", s.TotalBytes)
 	fmt.Fprintf(&b, "  first seen       %s\n", s.FirstSeen.Format(stampLayout))
 	fmt.Fprintf(&b, "  last seen        %s\n", s.LastSeen.Format(stampLayout))
+	b.WriteString("\n")
+
+	// Dwell time separates a scanner from a person. A machine that sprays ten
+	// thousand paths and leaves in under a millisecond is not reading anything.
+	// Somebody who waits on a page and then comes back with a key is.
+	b.WriteString("dwell time\n")
+	fmt.Fprintf(&b, "  total            %dms\n", s.DwellTotalMS)
+	fmt.Fprintf(&b, "  average          %dms\n", s.DwellAvgMS)
+	fmt.Fprintf(&b, "  maximum          %dms\n", s.DwellMaxMS)
+	if s.SlowestPath != "" {
+		fmt.Fprintf(&b, "  slowest path     %s\n", s.SlowestPath)
+	}
 	b.WriteString("\n")
 
 	if len(s.TopAddresses) > 0 {

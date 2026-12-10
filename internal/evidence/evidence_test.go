@@ -182,13 +182,27 @@ func TestPanicStillProducesARecord(t *testing.T) {
 	}))
 
 	req := &contract.Request{Method: "GET", Path: "/boom", Headers: contract.NewHeaders(), RemoteIP: "203.0.113.9"}
-	if err := handler.Handle(context.Background(), req, contracttest.NewMemorySink()); err != nil {
-		t.Fatalf("handler returned an error: %v", err)
+
+	// The middleware deliberately propagates the handler error so the transport
+	// can render it. What matters here is that the failure still produced a
+	// record, so the error is expected rather than fatal.
+	err := handler.Handle(context.Background(), req, contracttest.NewMemorySink())
+	if err == nil {
+		t.Fatal("the handler error was swallowed by the recorder")
+	}
+	if status := contract.StatusOf(err); status != 500 {
+		t.Fatalf("StatusOf = %d, want 500", status)
 	}
 
-	record := lines(t, &buf)[0]
-	if !strings.Contains(record.Error, "handler exploded") {
-		t.Fatalf("error = %q", record.Error)
+	records := lines(t, &buf)
+	if len(records) != 1 {
+		t.Fatalf("a failing request produced %d records, want 1", len(records))
+	}
+	if !strings.Contains(records[0].Error, "handler exploded") {
+		t.Fatalf("error = %q", records[0].Error)
+	}
+	if records[0].Path != "/boom" {
+		t.Fatalf("path = %q", records[0].Path)
 	}
 }
 
